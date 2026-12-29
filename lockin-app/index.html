@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LOCK IN">
+<title>LOCK IN</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#08080a">
+<meta name="claude:search" content="LOCK IN is a black and white habit tracker app with daily motivation. Tick off habits, keep streaks, view a 28-day grid, edit habits and change settings.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#08080a;--ink:#f7f7f4;--mute:#a4a6ad;--card:#16171b;--line:#3a3c43;--glow:rgba(255,255,255,.16);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f4f1;--ink:#0b0b0d;--mute:#55575d;--card:#fff;--line:#c4c5c9;--glow:rgba(0,0,0,.22)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem 1rem 6rem}
+h1,h2,.big{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;margin:0}
+h1{font-size:2.4rem}h2{font-size:1.4rem;margin:1.25rem 0 .5rem}
+p{margin:.25rem 0;color:var(--mute)}
+.quote{background:var(--ink);color:var(--bg);border-radius:1.25rem;padding:1.5rem;margin:1rem 0;font-size:2.1rem;line-height:1.15;text-transform:uppercase}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem}
+.stats div{border:2px solid var(--ink);border-radius:1rem;padding:.6rem;text-align:center;font-size:.85rem}
+.stats b{display:block;font:800 2rem 'Bricolage Grotesque',system-ui,sans-serif}
+button,input[type=text],select{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:.8rem;padding:.7rem}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mute);outline-offset:2px}
+.row{display:flex;gap:.5rem;align-items:center;width:100%;margin:.5rem 0;text-align:left}
+.row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.row[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem}
+.grid i{aspect-ratio:1;border:1px solid var(--ink);border-radius:.3rem;background:var(--ink)}
+.grid i::after{content:""}
+.grid i[data-z]{background:transparent}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:.25rem;background:var(--bg);border-top:2px solid var(--ink);padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:7rem;border-color:transparent;padding:.6rem .2rem}
+nav button[aria-current=page]{background:var(--ink);color:var(--bg)}
+label{display:block;margin:1rem 0;font-weight:700}
+label>*{display:block;width:100%;margin-top:.3rem}
+.quote{background:linear-gradient(135deg,#fff 0%,#c9ccd1 30%,#fff 52%,#9da1a8 78%,#eceef0 100%);color:#08080a;border:1px solid #8a8e95;box-shadow:0 12px 32px var(--glow)}
+.stats div,.row{background:var(--card);border:1px solid var(--line)}
+.stats div:first-child{background:var(--ink);color:var(--bg)}
+.row{border-radius:1.2rem;min-height:3.5rem}
+.row[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:0 6px 20px var(--glow)}
+nav button[aria-current=page]{border-radius:999px}
+.days{display:flex;justify-content:space-between;margin:.5rem 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const Q={hard:['Nobody is coming to do it for you.','Your excuses had all year. Now it’s your turn.','Tired is a feeling. Done is a fact.','Win the morning you almost skipped.','Stay hard on excuses, fair to yourself.','Talk less. Stack proof.','Comfort won’t write your story.','Do it bored. Do it anyway.','You asked for this goal. Go earn it.','One more page. One more rep, with good form.'],
+calm:['Small steps still move you.','Show up as you are today.','A missed day is not a lost week.','Progress is quiet before it is obvious.','Begin with two minutes.','Rest is part of the plan.','You’re building, not proving.']};
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch(e){return f}};
+let done=load('habit-ticks',{}),S=Object.assign({name:'',tone:'hard',look:'dark',start:6,habits:['Exercise','Grinding','Study','Learning','Journaling']},load('guide-settings',{}));
+let tab='Today',ask=false,failed=false,offset=0,extra=0;
+const save=()=>{try{localStorage.setItem('habit-ticks',JSON.stringify(done));localStorage.setItem('guide-settings',JSON.stringify(S))}catch(e){failed=true}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d};
+const key=(h,d)=>h+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const count=d=>S.habits.filter(h=>done[key(h,d)]).length;
+const fmt=(d,o)=>d.toLocaleDateString('en-GB',o);
+function streak(has){let n=0,i=has(day(0))?0:-1;while(has(day(i))){n++;i--}return n}
+function render(){
+  document.documentElement.setAttribute('data-theme',S.look);
+  const d=day(offset),n=count(d),t=S.habits.length;
+  let h='';
+  if(tab==='Today'){
+    const q=Q[S.tone],next=S.habits.find(x=>!done[key(x,d)]);
+    h='<h1>'+(S.name?'Lock in, '+esc(S.name):'Lock in')+'</h1><p>'+fmt(d,{weekday:'long',day:'numeric',month:'long'})+'</p><div class="quote big">'+q[(Math.abs(Math.round(d/864e5))+extra)%q.length]+'</div><button data-a="quote">Another line</button>'
+    +'<div class="days"><button data-a="day" data-v="-1">Day before</button><span></span>'+(offset?'<button data-a="day" data-v="1">Day after</button>':'')+'</div>'
+    +'<div class="stats"><div><b>'+n+'/'+t+'</b>done</div><div><b>'+streak(x=>count(x)>0)+'</b>day streak</div><div><b>'+(t?Math.round(n/t*100):0)+'%</b>of the day</div></div>'
+    +'<h2>'+(offset?'That day’s habits':'Today’s habits')+'</h2><p>'+(!t?'Add a habit in the Habits tab.':next?'Next up: '+esc(next)+'. Start now, even if it’s small.':'All done. Now rest properly.')+'</p>'
+    +S.habits.map((x,i)=>'<button class="row" data-a="tick" data-v="'+i+'" aria-pressed="'+!!done[key(x,d)]+'"><span>'+esc(x)+'</span>'+(done[key(x,d)]?'Done':'Mark done')+'</button>').join('');
+  }else if(tab==='Progress'){
+    const back=(day(0).getDay()-S.start+7)%7,cells=[...Array(28)].map((_,i)=>day(i-21-back));
+    h='<h1>Progress</h1><h2>Last 4 weeks</h2><p>Darker square, more habits done.</p><div class="grid">'+cells.slice(0,7).map(x=>'<span>'+fmt(x,{weekday:'narrow'})+'</span>').join('')+cells.map(x=>{const c=count(x);return '<i title="'+fmt(x,{day:'numeric',month:'short'})+': '+c+' done"'+(c?' style="opacity:'+(.25+.75*c/t)+'"':' data-z')+'></i>'}).join('')+'</div><h2>Streaks</h2>'
+    +S.habits.map(x=>'<div class="row"><span>'+esc(x)+'</span>'+streak(y=>done[key(x,y)])+' days</div>').join('');
+  }else if(tab==='Habits'){
+    h='<h1>Habits</h1>'+S.habits.map((x,i)=>'<div class="row"><span>'+esc(x)+'</span><button data-a="remove" data-v="'+i+'">Remove</button></div>').join('')+'<label>New habit<input type="text" id="new" maxlength="30" placeholder="Read 10 pages"></label><button data-a="add">Add habit</button>';
+  }else{
+    const sel=(id,label,opts)=>'<label>'+label+'<select data-s="'+id+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(S[id])===String(v)?' selected':'')+'>'+l+'</option>').join('')+'</select></label>';
+    h='<h1>Settings</h1><label>Your name<input type="text" data-s="name" maxlength="20" value="'+esc(S.name)+'"></label>'+sel('tone','Motivation style',[['hard','Hard mode'],['calm','Calm mode']])+sel('look','Look',[['dark','Onyx black'],['light','Chalk white']])+sel('start','Week starts on',[[6,'Saturday'],[0,'Sunday'],[1,'Monday']])
+    +(ask?'<p>Erase every tick? This can’t be undone.</p><button data-a="wipe">Yes, erase</button> <button data-a="keep">Keep my ticks</button>':'<button data-a="ask">Erase all ticks</button>');
+  }
+  if(failed)h+='<p>This browser is blocking storage, so changes will be lost when you close the page.</p>';
+  document.getElementById('app').innerHTML=h;
+  document.getElementById('nav').innerHTML=['Today','Progress','Habits','Settings'].map(x=>'<button data-a="tab" data-v="'+x+'"'+(x===tab?' aria-current="page"':'')+'>'+x+'</button>').join('');
+}
+document.body.onclick=e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,v=b.dataset.v;
+  if(a==='tab'){tab=v;ask=false;offset=0;scrollTo(0,0)}
+  if(a==='quote')extra++;
+  if(a==='day')offset=Math.min(0,offset+Number(v));
+  if(a==='tick'){const k=key(S.habits[v],day(offset));done[k]?delete done[k]:done[k]=1}
+  if(a==='remove')S.habits.splice(v,1);
+  if(a==='add'){const x=document.getElementById('new').value.trim();if(x&&!S.habits.includes(x))S.habits.push(x)}
+  if(a==='ask')ask=true;
+  if(a==='keep')ask=false;
+  if(a==='wipe'){done={};ask=false}
+  save();render();
+  const f=document.querySelector('[data-a="'+a+'"]'+(v!==undefined?'[data-v="'+v+'"]':''));if(f)f.focus({preventScroll:true});
+};
+document.body.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='new')document.querySelector('[data-a=add]').click()};
+document.body.onchange=e=>{const s=e.target.dataset.s;if(!s)return;S[s]=s==='start'?Number(e.target.value):e.target.value.trim();save();render()};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
